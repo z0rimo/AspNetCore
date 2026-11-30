@@ -28,3 +28,18 @@ live verification documents.
 - NuGet: 0.1.0 unused for all three IDs on 2026-11-30.
 - Test counts, CI and review results are recorded on the pull request.
 - Not run: live Kakao or NAVER sign-in; publication.
+
+## Independent review
+
+A fresh agent session reviewed `31b16a3..125d5a7`: no high findings and no leak found.
+
+| Finding | Resolution |
+|---|---|
+| PKCE negative test could pass on an unrelated failure | Pass, fail and inconclusive criteria tightened |
+| Release commands continued after a failure | Chained; OAuth, wait and providers separated |
+| Consumer check could talk to another server | Free port read from the process log |
+| LiveCheck loopback guard bypassable | Literal hosts only, no endpoint overrides, bound addresses checked |
+| LiveCheck could show an earlier attempt's result | Probe reset, sign-out on login, per-run marker |
+| CI could cancel a `main` run | Only pull request runs are cancelled |
+
+Mistake: a `pkill -f` pattern matched the shell running it and cut a verification command short; it was re-run.
