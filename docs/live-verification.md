@@ -89,10 +89,20 @@ dotnet run --project samples/LiveCheck -- --LiveCheck:Pkce=wrong
 dotnet run --project samples/LiveCheck -- --LiveCheck:Pkce=omit
 ```
 
-**Pass:** `normal` succeeds, and both `wrong` and `omit` show *Sign-in failed* with a non-2xx token endpoint status.
-RFC 7636 calls for `invalid_grant` on a mismatch; record the classification and status Kakao actually returns.
+**Pass**, all of:
+
+- `normal` succeeds;
+- `wrong` shows *Sign-in failed*, `code_verifier replaced with a wrong value; token endpoint status 400`, and
+  `invalid_grant`;
+- `omit` shows the same with `code_verifier removed`;
+- `normal` still succeeds when run again afterwards.
+
 **Fail:** either negative mode signs in. Kakao is then not enforcing the verifier; do not publish on the
 assumption that it does.
+
+**Inconclusive:** anything else, such as status 401, 429 or 5xx, another classification, or no token exchange
+row. Kakao may never have judged the verifier. RFC 7636 calls for `invalid_grant` on a mismatch; if Kakao answers
+with another 400 classification, record it and have the owner decide whether it is a verifier rejection.
 
 NAVER is not part of this check: PKCE stays off because NAVER documents it only for its OpenID Connect endpoints.
 

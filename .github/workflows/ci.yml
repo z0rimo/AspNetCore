@@ -9,9 +9,10 @@ on:
 permissions:
   contents: read
 
+# Superseded pull request runs are cancelled. Every commit on main keeps its own run, which releases rely on.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:

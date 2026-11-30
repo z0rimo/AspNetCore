@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
@@ -22,11 +23,15 @@ builder.Configuration.AddCommandLine(args);
 builder.Logging.AddFilter("Microsoft.AspNetCore", LogLevel.Warning);
 
 var url = builder.Configuration["urls"] ?? "http://localhost:5080";
-if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) || !parsed.IsLoopback)
+const string loopbackOnly = "This tool listens on one loopback address only.";
+if (!Uri.TryCreate(url, UriKind.Absolute, out var parsed) ||
+    !(parsed.Host == "localhost" || (IPAddress.TryParse(parsed.Host.Trim('[', ']'), out var ip) && IPAddress.IsLoopback(ip))) ||
+    builder.Configuration.GetSection("Kestrel:Endpoints").GetChildren().Any())
 {
-    throw new InvalidOperationException("This tool listens on one loopback address only.");
+    throw new InvalidOperationException(loopbackOnly);
 }
-builder.WebHost.UseUrls(url);
+// The normalised form: Kestrel would bind every interface for a host name it does not recognise.
+builder.WebHost.UseUrls(parsed.GetLeftPart(UriPartial.Authority));
 
 var mode = builder.Configuration["LiveCheck:Pkce"] ?? "normal";
 if (mode is not ("normal" or "wrong" or "omit"))
@@ -36,6 +41,8 @@ if (mode is not ("normal" or "wrong" or "omit"))
 var probe = new PkceProbe(mode);
 // Random per run: lets two sign-ins be compared without showing the identifier.
 var fingerprintKey = RandomNumberGenerator.GetBytes(32);
+// The session cookie outlives a restart; results are shown only for sign-ins made by this process.
+var run = Guid.NewGuid().ToString("N");
 
 var authentication = builder.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -49,6 +56,7 @@ void Common(OAuthOptions options, string provider)
     options.Events.OnCreatingTicket = context =>
     {
         context.Identity!.AddClaim(new Claim("livecheck:provider", provider));
+        context.Identity.AddClaim(new Claim("livecheck:run", run));
         if (provider == "Kakao" && context.User.TryGetProperty("kakao_account", out var account) &&
             account.ValueKind == JsonValueKind.Object)
         {
@@ -111,16 +119,24 @@ app.MapGet("/", () => Page(
         ? "<p>No provider is configured. See docs/live-verification.md.</p>"
         : string.Concat(configured.Select(p => $"<p><a href=\"/login/{p}\">Sign in with {p}</a></p>")))));
 
-app.MapGet("/login/{provider}", (string provider) => configured.Contains(provider)
-    ? Results.Challenge(new AuthenticationProperties { RedirectUri = "/result" }, [provider])
-    : Results.NotFound());
+app.MapGet("/login/{provider}", async (string provider, HttpContext context) =>
+{
+    if (!configured.Contains(provider))
+    {
+        return Results.NotFound();
+    }
+
+    probe.Reset();
+    await context.SignOutAsync();
+    return Results.Challenge(new AuthenticationProperties { RedirectUri = "/result" }, [provider]);
+});
 
 // Shows facts about the claims, never their values.
 app.MapGet("/result", (HttpContext context) =>
 {
     var user = context.User;
     var provider = user.FindFirstValue("livecheck:provider");
-    if (provider is null)
+    if (provider is null || user.FindFirstValue("livecheck:run") != run)
     {
         return Page("<h1>Not signed in</h1>");
     }
@@ -161,6 +177,15 @@ app.MapGet("/logout", async (HttpContext context) =>
 
 app.Logger.LogInformation("Configured providers: {Providers}. PKCE mode: {Mode}.",
     configured.Length == 0 ? "none" : string.Join(", ", configured), mode);
-app.Run();
+await app.StartAsync();
+
+// Checked again against what was actually bound.
+if (app.Urls.Any(bound => !Uri.TryCreate(bound, UriKind.Absolute, out var address) || !address.IsLoopback))
+{
+    await app.StopAsync();
+    throw new InvalidOperationException(loopbackOnly);
+}
+
+await app.WaitForShutdownAsync();
 
 public partial class Program;

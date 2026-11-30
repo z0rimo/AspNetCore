@@ -13,6 +13,9 @@ public sealed class PkceProbe(string mode) : DelegatingHandler(new SocketsHttpHa
 
     public string? Last(string host) => _last.GetValueOrDefault(host);
 
+    /// <summary>Called when a new attempt starts, so that no earlier result can be mistaken for its own.</summary>
+    public void Reset() => _last.Clear();
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (request.Method != HttpMethod.Post || request.Content is null)

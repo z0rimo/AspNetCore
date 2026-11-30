@@ -40,24 +40,29 @@ for id in oauth kakao naver; do
     test -d "$NUGET_PACKAGES/zolab.aspnetcore.authentication.$id/$version"
 done
 
-url=http://127.0.0.1:${CONSUMER_PORT:-5097}
+fail() { echo "$1"; cat "$work/app.log"; exit 1; }
+
+# Port 0: the system picks a free port, and only this process's log says which, so no other server can answer.
 DOTNET_ENVIRONMENT=Production \
 Authentication__Kakao__ClientId=dummy-id Authentication__Kakao__ClientSecret=dummy-secret \
 Authentication__Naver__ClientId=dummy-id Authentication__Naver__ClientSecret=dummy-secret \
-    dotnet "$work/out/LiveCheck.dll" --urls "$url" > "$work/app.log" 2>&1 &
+    dotnet "$work/out/LiveCheck.dll" --urls http://127.0.0.1:0 > "$work/app.log" 2>&1 &
 app_pid=$!
 
+url=
 for _ in $(seq 60); do
-    curl -fs "$url/" >/dev/null 2>&1 && break
-    kill -0 "$app_pid" 2>/dev/null || { cat "$work/app.log"; exit 1; }
+    kill -0 "$app_pid" 2>/dev/null || fail "The consumer application stopped."
+    url=$(sed -n 's/.*Now listening on: \(http:\/\/127\.0\.0\.1:[0-9]*\).*/\1/p' "$work/app.log" | head -n1)
+    [ -n "$url" ] && break
     sleep 0.5
 done
+[ -n "$url" ] || fail "The consumer application did not start listening."
 
 location() { curl -s -D - -o /dev/null "$url/login/$1" | tr -d '\r' | sed -n 's/^Location: //Ip'; }
-kakao=$(location Kakao)
-naver=$(location Naver)
+kakao=$(location Kakao) || fail "The Kakao challenge failed."
+naver=$(location Naver) || fail "The NAVER challenge failed."
 [[ $kakao == https://kauth.kakao.com/oauth/authorize\?* && $kakao == *code_challenge_method=S256* ]] ||
-    { echo "Unexpected Kakao challenge"; exit 1; }
+    fail "Unexpected Kakao challenge."
 [[ $naver == https://nid.naver.com/oauth2.0/authorize\?* && $naver != *code_challenge* ]] ||
-    { echo "Unexpected NAVER challenge"; exit 1; }
+    fail "Unexpected NAVER challenge."
 echo "Consumer check passed for $version."
