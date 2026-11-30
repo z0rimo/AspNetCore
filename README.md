@@ -1,48 +1,33 @@
 # Zolab.AspNetCore
-This repository hosts a collection of ASP.NET Core-specific NuGet packages designed to provide flexible and powerful authentication mechanisms. These packages can be used individually or combined to build comprehensive authentication solutions.
 
-## Overview
-The `AspNetCore` branch is structured to offer a base authentication package and additional provider-specific packages that extend the base functionality.
+Reusable ASP.NET Core authentication packages, targeting **.NET 10**.
 
-## Packages
-### 1. Zolab.AspNetCore.Authentication.OAuth
-![NuGet version](https://img.shields.io/nuget/v/Zolab.AspNetCore.Authentication.OAuth)
-- A base package providing core OAuth functionalities.
-- **Purpose**: Simplifies the integration of OAuth-based authentication in ASP.NET Core applications.
-- **Extensions**: This package can be extended by additional provider-specific packages, such as `kakao` and `naver`.
+| Package | Purpose |
+|---|---|
+| [Zolab.AspNetCore.Authentication.OAuth](Authentication/OAuth/README.md) | Claim mapping and challenge helpers |
+| [Zolab.AspNetCore.Authentication.Kakao](Authentication/Kakao/README.md) | Kakao Login (OAuth 2.0) |
+| [Zolab.AspNetCore.Authentication.Naver](Authentication/Naver/README.md) | NAVER Login (OAuth 2.0) |
 
-## Installation
-Each package can be installed individually via NuGet. For example:
+The shipped libraries depend only on the `Microsoft.AspNetCore.App` shared framework and each other.
 
-For OAuth base package:
+## Documentation
+
+- [Upgrading from 0.0.x](docs/migration-0.1.md)
+- [Compatibility and security assessment](docs/compatibility-and-security.md)
+
+## Building
+
+```bash
+dotnet test Zolab.AspNetCore.sln -c Release
+dotnet pack Zolab.AspNetCore.sln -c Release -o artifacts -p:ContinuousIntegrationBuild=true
 ```
-dotnet add package Zolab.AspNetCore.Authentication.OAuth
-```
 
-## Usage
-### 1. Using the OAuth Base Package
-This package provides core functionalities for OAuth authentication. It's designed to be extended by provider-specific packages.
-
-```
-using Microsoft.AspNetCore.Authentication.OAuth.Claims;
-using Zolab.AspNetCore.Authentication.OAuth.Extensions;
-
-public void ConfigureServices(IServiceCollection services)
-{
-    services.AddAuthentication(options =>
-    {
-        // Authentication configuration
-    })
-    .AddOAuth("ProviderName", options =>
-    {
-        // Base OAuth configuration
-        options.ClaimActions.MapJsonThirdKey("custom-claim", "jsonKey", "subKey", "thirdKey");
-    });
-}
-```
+Tests use a fake provider and never call Kakao or NAVER.
 
 ## Contributing
-Contributions are welcome! If you have ideas for additional features or new authentication providers, feel free to submit a pull request or open an issue.
+
+Pull requests and issues are welcome.
 
 ## License
-This project is licensed under the MIT License - see the [LICENSE](https://github.com/z0rimo/AspNetCore/blob/main/LICENSE) file for details.
+
+MIT. See [LICENSE](LICENSE).

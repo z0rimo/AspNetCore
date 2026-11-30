@@ -1,5 +1,8 @@
 ﻿namespace Zolab.AspNetCore.Authentication.Naver.Authentication;
 
+/// <summary>
+/// Provides default values used by the NAVER OAuth authentication handler.
+/// </summary>
 public class NaverDefaults
 {
     /// <summary>

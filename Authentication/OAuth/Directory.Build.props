@@ -1,3 +1,0 @@
-<Project>
-  <Import Project="$(SolutionDir)Directory.Build.props" />
-</Project>

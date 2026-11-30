@@ -7,7 +7,9 @@ namespace Zolab.AspNetCore.Authentication.Naver.Authentication;
 /// </summary>
 public class NaverChallengeProperties : OAuthChallengeProperties
 {
-    // Constants for parameter keys.
+    /// <summary>
+    /// The key of the legacy scope parameter.
+    /// </summary>
     public const string ScopeParameterKey = "scope";
 
     /// <summary>
@@ -31,6 +33,8 @@ public class NaverChallengeProperties : OAuthChallengeProperties
     /// <summary>
     /// Gets or sets the 'scope' parameter value used during the authentication challenge.
     /// </summary>
+    /// <remarks>This value has never been sent to NAVER, which documents no scope parameter.</remarks>
+    [Obsolete("Has no effect: NAVER Login documents no scope parameter. Configure profile items in the NAVER Developers console.")]
     public new string? Scope
     {
         get => GetParameter<string>(ScopeParameterKey);

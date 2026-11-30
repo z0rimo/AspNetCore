@@ -1,35 +1,30 @@
 <Project>
-  <PropertyGroup>
+
+  <PropertyGroup Label="Language">
+    <DefaultNetCoreTargetFramework>net10.0</DefaultNetCoreTargetFramework>
+    <TargetFramework>$(DefaultNetCoreTargetFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Package metadata">
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <Authors>zorimo</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-  </PropertyGroup>
-  
-  <PropertyGroup Label="Version settings">
-    <DefaultNetCoreTargetFramework>net8.0</DefaultNetCoreTargetFramework>
-    <ManagePackageVersionsCentrally>True</ManagePackageVersionsCentrally>
-  </PropertyGroup>
-
-  <PropertyGroup>
-    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <PackageProjectUrl>https://github.com/z0rimo/AspNetCore</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/z0rimo/AspNetCore</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
   </PropertyGroup>
 
-  <PropertyGroup>
-    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+  <PropertyGroup Label="Build and symbols">
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
   </PropertyGroup>
 
-  <PropertyGroup Label="Manual">
-    <CoverletCollectorVersion>6.0.2</CoverletCollectorVersion>
-    <MicrosoftAspNetCoreAuthenticationOpenIdConnectVersion>8.0.8</MicrosoftAspNetCoreAuthenticationOpenIdConnectVersion>
-    <MicrosoftNETTestSdkVersion>17.11.1</MicrosoftNETTestSdkVersion>
-    <XunitVersion>2.9.1</XunitVersion>
-    <XunitRunnerVisualstudioVersion>2.8.2</XunitRunnerVisualstudioVersion>
-  </PropertyGroup>
-
-  <ItemGroup>
-    <!-- Dependencies from dotnet/runtime -->
-    <PackageVersion Include="coverlet.collector"                                           Version="$(CoverletCollectorVersion)" />
-    <PackageVersion Include="Microsoft.AspNetCore.Authentication.OpenIdConnect"            Version="$(MicrosoftAspNetCoreAuthenticationOpenIdConnectVersion)" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk"                                       Version="$(MicrosoftNETTestSdkVersion)" />
-    <PackageVersion Include="xunit"                                                        Version="$(XunitVersion)" />
-    <PackageVersion Include="xunit.runner.visualstudio"                                    Version="$(XunitRunnerVisualstudioVersion)" />
-  </ItemGroup>
 </Project>
