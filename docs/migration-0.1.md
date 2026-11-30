@@ -35,6 +35,7 @@ challenge, or it is sent twice.
 
 Token endpoint failures keep the framework's `error`, `error_description` and `error_uri` in `Exception.Data`.
 For a failure without an `error` member, the message now has the status code only, not the response body.
+An error field that repeats a secret, code or token is replaced with `[redacted]`.
 
 ## Obsolete
 

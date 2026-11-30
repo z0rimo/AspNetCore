@@ -24,7 +24,7 @@
 ## Verification
 
 - The first 82 tests, run against the old sources: 29 failed, 53 passed.
-- Final tree: 96 passed, 0 failed (`dotnet test Zolab.AspNetCore.sln -c Release`, SDK 10.0.403).
+- Final tree: 112 passed, 0 failed (`dotnet test Zolab.AspNetCore.sln -c Release`, SDK 10.0.403).
 - Deliberately copying the token response body into the failure message made 5 tests fail.
 - Package validation against the published packages (new sources built for `net8.0`): no API breaks.
 - Packaging and consumer checks are reported on the PR.
@@ -56,4 +56,6 @@ Live provider behaviour is unverified. See `docs/compatibility-and-security.md`.
 
 ## Codex review cycles, commits, PR
 
-See the pull request.
+PR #1. Cycle 1, head `da3d13e`: one P1, confirmed. A token endpoint echoing a secret in a standard error field
+reached the failure message and logs. 16 added cases failed before the fix; error fields are now redacted.
+Later cycles are recorded on the pull request.

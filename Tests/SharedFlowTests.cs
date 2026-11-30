@@ -178,6 +178,73 @@ public class SharedFlowTests
         }
     }
 
+    public static TheoryData<string, string, HttpStatusCode> EchoedErrors()
+    {
+        var data = new TheoryData<string, string, HttpStatusCode>();
+        foreach (var provider in new[] { "Kakao", "Naver" })
+        {
+            foreach (var field in new[] { "error", "error_description", "error_uri", "error object" })
+            {
+                data.Add(provider, field, HttpStatusCode.OK);
+                data.Add(provider, field, HttpStatusCode.BadRequest);
+            }
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(EchoedErrors))]
+    public async Task Secrets_echoed_in_error_fields_are_redacted(string provider, string field, HttpStatusCode status)
+    {
+        // A secret with characters that URL encoding changes, echoed both ways.
+        const string secret = "fake secret+/=&value";
+        foreach (var echoed in new[] { "client_secret", "code", "code_verifier", "encoded client_secret", "access_token", "refresh_token", "id_token" })
+        {
+            string? value = null;
+            var fake = new FakeProvider
+            {
+                TokenStatus = status,
+                TokenEcho = request =>
+                {
+                    value = echoed switch
+                    {
+                        "encoded client_secret" => System.Net.WebUtility.UrlEncode(request.Form["client_secret"]),
+                        "access_token" or "refresh_token" or "id_token" => $"fake-issued-{echoed}",
+                        _ => request.Form[echoed],
+                    };
+                    var text = $"rejected: {value}.";
+                    var body = new Dictionary<string, object> { ["error"] = "invalid_grant" };
+                    if (field == "error object")
+                    {
+                        body["error"] = new { detail = text };
+                    }
+                    else
+                    {
+                        body[field] = text;
+                    }
+                    if (echoed.EndsWith("_token", StringComparison.Ordinal))
+                    {
+                        body[echoed] = value;
+                    }
+                    return System.Text.Json.JsonSerializer.Serialize(body);
+                },
+            };
+            using var harness = Create(provider, o =>
+            {
+                o.UsePkce = true;
+                o.ClientSecret = secret;
+            }, fake);
+
+            var (_, result) = await harness.SignInAsync(CallbackPath(provider));
+
+            Assert.Null(result.Ticket);
+            var data = string.Join(' ', harness.LastFailure!.Data.Values.Cast<object>());
+            var everything = $"{harness.Logs.Text} {harness.LastFailure} {data}";
+            Assert.DoesNotContain(value!, everything);
+            Assert.Contains("[redacted]", everything);
+        }
+    }
+
     [Theory]
     [InlineData("Kakao", HttpStatusCode.OK)]
     [InlineData("Kakao", HttpStatusCode.BadRequest)]

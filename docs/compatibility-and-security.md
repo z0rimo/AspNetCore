@@ -48,7 +48,10 @@ NAVER, from its [API guide repository](https://github.com/naver/naver-openapi-gu
 
 ## Known limits
 
-- A provider `error` and `error_description` appear in the failure message, as with any ASP.NET Core OAuth handler.
+- Token endpoint `error`, `error_description` and `error_uri` appear in the failure, but a field repeating the
+  client secret, code, verifier, state or a returned token (raw or URL encoded) is replaced with `[redacted]`.
+  A partial or otherwise transformed echo would not be recognised.
+- The error parameters on the authorization callback are handled by ASP.NET Core and shown as received.
 - ASP.NET Core's request logging records the callback URL, including the short-lived `code` and `state`. That is a
   host logging setting; the handlers do not write either.
 - A Kakao application with the client secret turned off cannot be used: ASP.NET Core requires `ClientSecret`.

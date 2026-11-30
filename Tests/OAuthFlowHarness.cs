@@ -36,6 +36,9 @@ public sealed class FakeProvider : HttpMessageHandler
     public string TokenBody { get; set; } =
         $$"""{"access_token":"{{AccessToken}}","refresh_token":"{{RefreshToken}}","token_type":"bearer","expires_in":"3600"}""";
 
+    /// <summary>Builds the token response from the request, so that it can echo what was sent.</summary>
+    public Func<BackchannelRequest, string>? TokenEcho { get; set; }
+
     public HttpStatusCode UserStatus { get; set; } = HttpStatusCode.OK;
 
     public string UserBody { get; set; } = "{}";
@@ -66,7 +69,7 @@ public sealed class FakeProvider : HttpMessageHandler
         }
         return new HttpResponseMessage(isToken ? TokenStatus : UserStatus)
         {
-            Content = new StringContent(isToken ? TokenBody : UserBody, Encoding.UTF8, "application/json"),
+            Content = new StringContent(isToken ? TokenEcho?.Invoke(Requests[^1]) ?? TokenBody : UserBody, Encoding.UTF8, "application/json"),
         };
     }
 }
