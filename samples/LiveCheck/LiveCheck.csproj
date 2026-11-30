@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <!--
+    Local tool for verifying real Kakao and NAVER sign-ins. By default it builds against the sources.
+    With -p:UsePackages=true it consumes the built packages instead, which is also CI's consumer check.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IncludeSymbols>false</IncludeSymbols>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+    <UserSecretsId>zolab-authentication-livecheck</UserSecretsId>
+    <UsePackages Condition="'$(UsePackages)' == ''">false</UsePackages>
+    <PackageUnderTest Condition="'$(PackageUnderTest)' == ''">0.1.0</PackageUnderTest>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UsePackages)' != 'true'">
+    <ProjectReference Include="..\..\Authentication\Kakao\Zolab.AspNetCore.Authentication.Kakao.csproj" />
+    <ProjectReference Include="..\..\Authentication\Naver\Zolab.AspNetCore.Authentication.Naver.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(UsePackages)' == 'true'">
+    <PackageReference Include="Zolab.AspNetCore.Authentication.Kakao" Version="[$(PackageUnderTest)]" />
+    <PackageReference Include="Zolab.AspNetCore.Authentication.Naver" Version="[$(PackageUnderTest)]" />
+  </ItemGroup>
+
+</Project>

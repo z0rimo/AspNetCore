@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OAuth;
-using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
 
@@ -9,6 +8,7 @@ namespace Zolab.AspNetCore.Authentication.Internal;
 /// <summary>
 /// The authorization code exchange, compiled into each provider package. It replaces the base handler's
 /// version, which can copy response content into the failure message and therefore into logs.
+/// Failures carry a fixed message, an allowlisted classification and the status code.
 /// </summary>
 internal static class TokenExchange
 {
@@ -41,29 +41,24 @@ internal static class TokenExchange
         request.Content = new FormUrlEncodedContent(parameters);
         request.Version = backchannel.DefaultRequestVersion;
 
-        using var response = await backchannel.SendAsync(request, cancellationToken);
-        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        var description = $"{providerName} token endpoint";
+        using var response = await SafeHttp.SendAsync(backchannel, request, description, cancellationToken);
+        var body = await SafeHttp.ReadAsync(response, description, cancellationToken);
+        var status = (int)response.StatusCode;
 
-        JsonDocument? document = null;
         try
         {
-            document = JsonDocument.Parse(body);
-        }
-        catch (JsonException)
-        {
-            // Reported below without the body.
-        }
-
-        using (document)
-        {
-            if (document?.RootElement.ValueKind == JsonValueKind.Object)
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+            if (root.ValueKind == JsonValueKind.Object)
             {
-                var root = document.RootElement;
                 if (root.TryGetProperty("error", out var error) && error.ValueKind != JsonValueKind.Null)
                 {
-                    // With an "error" member the framework builds its standard failure, including Exception.Data.
-                    // It copies these fields into the message and so into logs, hence the redacted copy.
-                    return OAuthTokenResponse.Success(Redact(root, parameters));
+                    // Only an allowlisted classification leaves this method, never the provider's text.
+                    var classification = SafeFailure.Classify(
+                        error.ValueKind == JsonValueKind.String ? error.GetString() : null);
+                    return OAuthTokenResponse.Failed(SafeFailure.Create(
+                        $"{description} failure: {classification} (status {status}).", classification));
                 }
 
                 if (response.IsSuccessStatusCode)
@@ -73,38 +68,11 @@ internal static class TokenExchange
                 }
             }
         }
-
-        // Never include the response body: it can carry tokens or credentials.
-        return OAuthTokenResponse.Failed(new AuthenticationFailureException(
-            $"{providerName} token endpoint failure (status {(int)response.StatusCode})."));
-    }
-
-    // Keeps only the standard error fields. A field that repeats anything sensitive, from the request or from
-    // this response, is replaced as a whole.
-    private static JsonDocument Redact(JsonElement root, Dictionary<string, string> parameters)
-    {
-        string[] requestKeys = ["client_secret", "code", OAuthConstants.CodeVerifierKey, "state"];
-        string[] responseKeys = ["access_token", "refresh_token", "id_token"];
-
-        var sensitive = requestKeys.Select(key => parameters.GetValueOrDefault(key))
-            .Concat(responseKeys.Select(key => root.TryGetProperty(key, out var token) ? token.ToString() : null))
-            .Where(value => !string.IsNullOrEmpty(value))
-            .SelectMany(value => new[] { value!, Uri.EscapeDataString(value!), WebUtility.UrlEncode(value!) })
-            .ToArray();
-
-        var fields = new Dictionary<string, string>();
-        foreach (var name in new[] { "error", "error_description", "error_uri" })
+        catch (JsonException)
         {
-            if (root.TryGetProperty(name, out var element) && element.ValueKind != JsonValueKind.Null)
-            {
-                // Strings are compared unescaped; anything else is not a valid error field and is dropped.
-                var text = element.ValueKind == JsonValueKind.String ? element.GetString()! : "[redacted]";
-                fields[name] = sensitive.Any(value => text.Contains(value, StringComparison.OrdinalIgnoreCase))
-                    ? "[redacted]"
-                    : text;
-            }
+            // Reported below without the body.
         }
 
-        return JsonSerializer.SerializeToDocument(fields);
+        return OAuthTokenResponse.Failed(new AuthenticationFailureException($"{description} failure (status {status})."));
     }
 }

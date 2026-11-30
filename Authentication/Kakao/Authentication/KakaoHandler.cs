@@ -29,6 +29,10 @@ public class KakaoHandler : OAuthHandler<KakaoOptions>
             TokenExchange.CreateParameters(Options, context), Context.RequestAborted);
 
     /// <inheritdoc />
+    protected override async Task<HandleRequestResult> HandleRemoteAuthenticateAsync() =>
+        SafeFailure.SanitizeCallback("Kakao", Request.Query["error"], await base.HandleRemoteAuthenticateAsync());
+
+    /// <inheritdoc />
     protected override async Task<AuthenticationTicket> CreateTicketAsync(
         ClaimsIdentity identity,
         AuthenticationProperties properties,
@@ -39,7 +43,8 @@ public class KakaoHandler : OAuthHandler<KakaoOptions>
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Version = Backchannel.DefaultRequestVersion;
 
-        using var response = await Backchannel.SendAsync(request, Context.RequestAborted);
+        const string description = "Kakao user information";
+        using var response = await SafeHttp.SendAsync(Backchannel, request, description, Context.RequestAborted);
         if (!response.IsSuccessStatusCode)
         {
             // The status code only: the body may echo request or account data.
@@ -47,7 +52,7 @@ public class KakaoHandler : OAuthHandler<KakaoOptions>
             throw new HttpRequestException("Failed to retrieve Kakao user information.", null, response.StatusCode);
         }
 
-        using var payload = Parse(await response.Content.ReadAsStringAsync(Context.RequestAborted));
+        using var payload = Parse(await SafeHttp.ReadAsync(response, description, Context.RequestAborted));
 
         // Never sign in without the provider's identifier for the user.
         if (!HasIdentifier(payload.RootElement))

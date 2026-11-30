@@ -39,6 +39,14 @@ public sealed class FakeProvider : HttpMessageHandler
     /// <summary>Builds the token response from the request, so that it can echo what was sent.</summary>
     public Func<BackchannelRequest, string>? TokenEcho { get; set; }
 
+    /// <summary>Makes one endpoint claim an unsupported charset.</summary>
+    public (string Endpoint, string Charset)? BadCharset { get; set; }
+
+    /// <summary>Requests to this URI go through the real HTTP stack, to a local test server.</summary>
+    public Uri? ForwardToNetwork { get; set; }
+
+    private readonly HttpMessageInvoker _network = new(new SocketsHttpHandler { UseProxy = false });
+
     public HttpStatusCode UserStatus { get; set; } = HttpStatusCode.OK;
 
     public string UserBody { get; set; } = "{}";
@@ -51,6 +59,11 @@ public sealed class FakeProvider : HttpMessageHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        if (request.RequestUri == ForwardToNetwork)
+        {
+            return await _network.SendAsync(request, cancellationToken);
+        }
+
         var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
         Requests.Add(new(request.Method, request.RequestUri!, request.Headers.Authorization?.ToString(), body));
         var isToken = request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal);
@@ -67,10 +80,15 @@ public sealed class FakeProvider : HttpMessageHandler
                 throw;
             }
         }
-        return new HttpResponseMessage(isToken ? TokenStatus : UserStatus)
+        var result = new HttpResponseMessage(isToken ? TokenStatus : UserStatus)
         {
             Content = new StringContent(isToken ? TokenEcho?.Invoke(Requests[^1]) ?? TokenBody : UserBody, Encoding.UTF8, "application/json"),
         };
+        if (BadCharset?.Endpoint == (isToken ? "token" : "user"))
+        {
+            result.Content.Headers.ContentType!.CharSet = BadCharset.Value.Charset;
+        }
+        return result;
     }
 }
 
