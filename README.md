@@ -14,6 +14,8 @@ The shipped libraries depend only on the `Microsoft.AspNetCore.App` shared frame
 
 - [Upgrading from 0.0.x](docs/migration-0.1.md)
 - [Compatibility and security assessment](docs/compatibility-and-security.md)
+- [Verifying real sign-ins](docs/live-verification.md)
+- [Releasing](docs/release.md)
 
 ## Building
 

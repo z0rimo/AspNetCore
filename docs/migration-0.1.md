@@ -33,9 +33,14 @@ Kakao now honours `AdditionalAuthorizationParameters`, which 0.0.x ignored. Remo
 framework rejects the duplicate on every challenge; use `Scope`), and do not set `prompt` both there and on the
 challenge, or it is sent twice.
 
-Token endpoint failures keep the framework's `error`, `error_description` and `error_uri` in `Exception.Data`.
-For a failure without an `error` member, the message now has the status code only, not the response body.
-An error field that repeats a secret, code or token is replaced with `[redacted]`.
+### Failure details
+
+`OnRemoteFailure` receives a fixed message and, for errors the provider reports, `Exception.Data["error"]` only.
+The value comes from a fixed list of OAuth error codes; anything else is `unrecognized_error`.
+`Data["error_description"]` and `Data["error_uri"]` are no longer set, for both token and callback errors. Code that
+parses those, or the old message text, must change. HTTP failures throw `HttpRequestException` with the error
+category and without the original inner exception. An unhandled cancel (`access_denied`) now reads
+`Kakao authorization failure: access_denied.` (or `NAVER ...`) instead of the framework's sentence.
 
 ## Obsolete
 
