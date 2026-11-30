@@ -41,16 +41,16 @@ NAVER, from its [API guide repository](https://github.com/naver/naver-openapi-gu
 | PKCE | Kakao on by default. NAVER off by default; the verifier is sent correctly if enabled. |
 | Token transport | Token requests are POST form bodies; the access token is a Bearer header, never in a URL. |
 | Token storage | `SaveTokens` stays off by default. |
-| Logging | Handler messages carry a status code or short provider error code, not response bodies. Tests assert fake tokens and the client secret are absent from trace logs. |
+| Logging | Response bodies are never copied into logs or failure messages; both providers use their own token exchange for that reason. Tests put fake tokens and the client secret into failing bodies and assert that they, the code and the verifier are absent from trace logs. |
 | Malformed responses | Fail sign-in; no identifier means no ticket. |
 | Cancellation | `RequestAborted` reaches token and profile requests (tested). |
 | Account linking | **Consumer responsibility.** Use provider plus identifier. NAVER email is unverified. |
 
 ## Known limits
 
-- Kakao token errors are handled by the ASP.NET Core base handler. Its failure message can include the provider's
-  error text or, for an unrecognised error body, the body itself. This path was not overridden.
-- NAVER's `error` value is provider supplied and is copied (truncated) into the failure message.
+- A provider `error` and `error_description` appear in the failure message, as with any ASP.NET Core OAuth handler.
+- ASP.NET Core's request logging records the callback URL, including the short-lived `code` and `state`. That is a
+  host logging setting; the handlers do not write either.
 - A Kakao application with the client secret turned off cannot be used: ASP.NET Core requires `ClientSecret`.
 - No refresh, revocation, unlink callback, ID token validation or OpenID Connect flow.
 - Not verified live: a real sign-in with each provider, Kakao accepting PKCE, and NAVER's exact token error format.

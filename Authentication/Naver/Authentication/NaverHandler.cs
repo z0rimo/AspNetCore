@@ -6,6 +6,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Zolab.AspNetCore.Authentication.Internal;
 
 namespace Zolab.AspNetCore.Authentication.Naver.Authentication;
 
@@ -28,74 +29,14 @@ public class NaverHandler : OAuthHandler<NaverOptions>
     /// <summary>
     /// Exchanges the authorization code. NAVER requires <c>state</c> on this request, which the base handler does not send.
     /// </summary>
-    protected override async Task<OAuthTokenResponse> ExchangeCodeAsync(OAuthCodeExchangeContext context)
+    protected override Task<OAuthTokenResponse> ExchangeCodeAsync(OAuthCodeExchangeContext context)
     {
-        var parameters = new Dictionary<string, string>
-        {
-            { "grant_type", "authorization_code" },
-            { "client_id", Options.ClientId },
-            { "client_secret", Options.ClientSecret },
-            { "redirect_uri", context.RedirectUri },
-            { "code", context.Code },
-            // The base handler has already validated this value and its correlation cookie.
-            { "state", Request.Query["state"].ToString() },
-        };
+        var parameters = TokenExchange.CreateParameters(Options, context);
 
-        // Present only when the application turned UsePkce on.
-        if (context.Properties.Items.TryGetValue(OAuthConstants.CodeVerifierKey, out var codeVerifier))
-        {
-            parameters.Add(OAuthConstants.CodeVerifierKey, codeVerifier!);
-            context.Properties.Items.Remove(OAuthConstants.CodeVerifierKey);
-        }
+        // The base handler has already validated this value and its correlation cookie.
+        parameters.Add("state", Request.Query["state"].ToString());
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, Options.TokenEndpoint);
-        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        request.Content = new FormUrlEncodedContent(parameters);
-        request.Version = Backchannel.DefaultRequestVersion;
-
-        using var response = await Backchannel.SendAsync(request, Context.RequestAborted);
-        var body = await response.Content.ReadAsStringAsync(Context.RequestAborted);
-
-        JsonDocument document;
-        try
-        {
-            document = JsonDocument.Parse(body);
-        }
-        catch (JsonException)
-        {
-            return TokenFailure(response, "the response was not valid JSON");
-        }
-
-        // NAVER reports errors in the body, so a success status alone is not enough.
-        var root = document.RootElement;
-        var isObject = root.ValueKind == JsonValueKind.Object;
-        string? error = null;
-        if (isObject && root.TryGetProperty("error", out var errorElement))
-        {
-            error = errorElement.ToString();
-        }
-
-        if (response.IsSuccessStatusCode && isObject && error is null)
-        {
-            // The token response now owns the document.
-            return OAuthTokenResponse.Success(document);
-        }
-
-        document.Dispose();
-        return TokenFailure(response, error ?? "unexpected response");
-    }
-
-    private static OAuthTokenResponse TokenFailure(HttpResponseMessage response, string reason)
-    {
-        // Never include the response body: it can carry tokens.
-        const int maxReasonLength = 100;
-        if (reason.Length > maxReasonLength)
-        {
-            reason = reason[..maxReasonLength];
-        }
-
-        return OAuthTokenResponse.Failed(new AuthenticationFailureException(
-            $"NAVER token endpoint failure (status {(int)response.StatusCode}): {reason}."));
+        return TokenExchange.SendAsync(Backchannel, "NAVER", Options.TokenEndpoint, parameters, Context.RequestAborted);
     }
 
     /// <inheritdoc />

@@ -71,7 +71,7 @@ public sealed class FakeProvider : HttpMessageHandler
     }
 }
 
-public sealed class CapturingLoggerProvider : ILoggerProvider, ILogger
+public sealed class CapturingLoggerProvider : ILoggerProvider
 {
     private readonly StringBuilder _text = new();
 
@@ -80,16 +80,26 @@ public sealed class CapturingLoggerProvider : ILoggerProvider, ILogger
         get { lock (_text) { return _text.ToString(); } }
     }
 
-    public ILogger CreateLogger(string categoryName) => this;
-    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-    public bool IsEnabled(LogLevel logLevel) => true;
-
-    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-    {
-        lock (_text) { _text.AppendLine(formatter(state, exception)).AppendLine(exception?.ToString()); }
-    }
+    public ILogger CreateLogger(string categoryName) => new Logger(this, categoryName);
 
     public void Dispose() { }
+
+    private sealed class Logger(CapturingLoggerProvider owner, string category) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            // ASP.NET Core's request logging records the callback URL, including the code. That is the host's
+            // setting, not something the handlers write, so it is left out of the leak assertions.
+            if (category.StartsWith("Microsoft.AspNetCore.Hosting", StringComparison.Ordinal))
+            {
+                return;
+            }
+            lock (owner._text) { owner._text.AppendLine(formatter(state, exception)).AppendLine(exception?.ToString()); }
+        }
+    }
 }
 
 public sealed record Challenge(Uri Location, Dictionary<string, string> Query, string Cookies);
@@ -102,7 +112,11 @@ public sealed class OAuthFlowHarness : IDisposable
     private readonly WebApplication _app;
     private readonly TestServer _server;
     private AuthenticationTicket? _ticket;
-    private string? _failure;
+    private Exception? _failure;
+
+    public Exception? LastFailure => _failure;
+
+    public const string AuthorizationCode = "fake-code";
 
     public FakeProvider Provider { get; }
     public CapturingLoggerProvider Logs { get; } = new();
@@ -132,7 +146,7 @@ public sealed class OAuthFlowHarness : IDisposable
             };
             options.Events.OnRemoteFailure = context =>
             {
-                _failure = context.Failure?.Message;
+                _failure = context.Failure;
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 context.HandleResponse();
                 return Task.CompletedTask;
@@ -175,7 +189,7 @@ public sealed class OAuthFlowHarness : IDisposable
             request.Headers.Add("Cookie", cookies);
         }
         using var response = await _server.CreateClient().SendAsync(request, cancellationToken);
-        return new CallbackResult(response.StatusCode, _failure, _ticket);
+        return new CallbackResult(response.StatusCode, _failure?.Message, _ticket);
     }
 
     /// <summary>Challenge followed by a successful provider redirect back to the application.</summary>
@@ -183,7 +197,7 @@ public sealed class OAuthFlowHarness : IDisposable
     {
         var challenge = await ChallengeAsync();
         var result = await CallbackAsync(callbackPath,
-            new() { ["code"] = "fake-code", ["state"] = challenge.Query["state"] }, challenge.Cookies);
+            new() { ["code"] = AuthorizationCode, ["state"] = challenge.Query["state"] }, challenge.Cookies);
         return (challenge, result);
     }
 

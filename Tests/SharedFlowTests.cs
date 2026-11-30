@@ -147,25 +147,81 @@ public class SharedFlowTests
         Assert.Empty(harness.Provider.Requests);
     }
 
+    // Every failing body carries secrets, so that echoing any of it would be caught.
+    private const string Leaky = $"{FakeProvider.AccessToken} {FakeProvider.RefreshToken} {FakeProvider.ClientSecret}";
+
     [Theory]
-    [InlineData("Kakao", HttpStatusCode.BadRequest, """{"error":"invalid_grant","error_description":"bad code"}""")]
-    [InlineData("Naver", HttpStatusCode.BadRequest, """{"error":"invalid_grant","error_description":"bad code"}""")]
-    [InlineData("Kakao", HttpStatusCode.OK, """{"error":"invalid_request","error_description":"bad code"}""")]
-    [InlineData("Naver", HttpStatusCode.OK, """{"error":"invalid_request","error_description":"bad code"}""")]
-    [InlineData("Kakao", HttpStatusCode.OK, "not json")]
-    [InlineData("Naver", HttpStatusCode.OK, "not json")]
-    [InlineData("Naver", HttpStatusCode.OK, "[]")]
-    [InlineData("Naver", HttpStatusCode.InternalServerError, "<html>down</html>")]
-    public async Task Token_endpoint_failures_do_not_sign_in(string provider, HttpStatusCode status, string body)
+    [InlineData(HttpStatusCode.BadRequest, $$"""{"error":"invalid_grant","error_description":"bad code","debug":"{{Leaky}}"}""")]
+    [InlineData(HttpStatusCode.OK, $$"""{"error":"invalid_request","access_token":"{{FakeProvider.AccessToken}}","debug":"{{Leaky}}"}""")]
+    [InlineData(HttpStatusCode.BadRequest, $$"""{"msg":"{{Leaky}}","code":-401}""")]
+    [InlineData(HttpStatusCode.InternalServerError, $$"""{"access_token":"{{FakeProvider.AccessToken}}","debug":"{{Leaky}}"}""")]
+    [InlineData(HttpStatusCode.InternalServerError, $"<html>{Leaky}</html>")]
+    [InlineData(HttpStatusCode.OK, Leaky)]
+    [InlineData(HttpStatusCode.OK, $"""["{Leaky}"]""")]
+    [InlineData(HttpStatusCode.OK, $$"""{"debug":"{{Leaky}}"}""")]
+    public async Task Token_endpoint_failures_do_not_sign_in_and_leak_nothing(HttpStatusCode status, string body)
     {
-        using var harness = Create(provider, fake: new FakeProvider { TokenStatus = status, TokenBody = body });
+        foreach (var provider in new[] { "Kakao", "Naver" })
+        {
+            using var harness = Create(provider, o => o.UsePkce = true,
+                new FakeProvider { TokenStatus = status, TokenBody = body });
+
+            var (_, result) = await harness.SignInAsync(CallbackPath(provider));
+
+            Assert.Equal(HttpStatusCode.BadRequest, result.Status);
+            Assert.Null(result.Ticket);
+            var request = Assert.Single(harness.Provider.Requests);
+            var everything = harness.Logs.Text + harness.LastFailure;
+            AssertNoSecrets(everything);
+            Assert.DoesNotContain(OAuthFlowHarness.AuthorizationCode, everything);
+            Assert.DoesNotContain(request.Form["code_verifier"], everything);
+        }
+    }
+
+    [Theory]
+    [InlineData("Kakao", HttpStatusCode.OK)]
+    [InlineData("Kakao", HttpStatusCode.BadRequest)]
+    [InlineData("Naver", HttpStatusCode.OK)]
+    [InlineData("Naver", HttpStatusCode.BadRequest)]
+    public async Task Token_errors_keep_the_standard_failure_data(string provider, HttpStatusCode status)
+    {
+        using var harness = Create(provider, fake: new FakeProvider
+        {
+            TokenStatus = status,
+            TokenBody = """{"error":"invalid_grant","error_description":"bad code","error_uri":"https://example/e"}""",
+        });
+
+        await harness.SignInAsync(CallbackPath(provider));
+
+        Assert.Equal("invalid_grant", harness.LastFailure!.Data["error"]?.ToString());
+        Assert.Equal("bad code", harness.LastFailure.Data["error_description"]?.ToString());
+        Assert.Equal("https://example/e", harness.LastFailure.Data["error_uri"]?.ToString());
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task A_null_error_member_is_not_a_failure(string provider)
+    {
+        using var harness = Create(provider, fake: new FakeProvider
+        {
+            TokenBody = $$"""{"access_token":"{{FakeProvider.AccessToken}}","token_type":"bearer","error":null}""",
+        });
 
         var (_, result) = await harness.SignInAsync(CallbackPath(provider));
 
-        Assert.Equal(HttpStatusCode.BadRequest, result.Status);
-        Assert.Null(result.Ticket);
-        Assert.Single(harness.Provider.Requests);
-        AssertNoSecrets(harness.Logs.Text + result.Failure);
+        Assert.Equal(HttpStatusCode.OK, result.Status);
+    }
+
+    [Theory]
+    [MemberData(nameof(Providers))]
+    public async Task Successful_sign_in_does_not_log_the_code_or_verifier(string provider)
+    {
+        using var harness = Create(provider, o => o.UsePkce = true);
+
+        await harness.SignInAsync(CallbackPath(provider));
+
+        Assert.DoesNotContain(OAuthFlowHarness.AuthorizationCode, harness.Logs.Text);
+        Assert.DoesNotContain(harness.Provider.Requests.First().Form["code_verifier"], harness.Logs.Text);
     }
 
     [Theory]

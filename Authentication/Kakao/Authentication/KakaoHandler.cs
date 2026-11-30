@@ -7,6 +7,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using Zolab.AspNetCore.Authentication.Internal;
 using Zolab.AspNetCore.Authentication.OAuth.Helpers;
 
 namespace Zolab.AspNetCore.Authentication.Kakao.Authentication;
@@ -21,6 +22,11 @@ public class KakaoHandler : OAuthHandler<KakaoOptions>
     /// </summary>
     public KakaoHandler(IOptionsMonitor<KakaoOptions> options, ILoggerFactory logger, UrlEncoder encoder) : base(options, logger, encoder)
     { }
+
+    /// <inheritdoc />
+    protected override Task<OAuthTokenResponse> ExchangeCodeAsync(OAuthCodeExchangeContext context) =>
+        TokenExchange.SendAsync(Backchannel, "Kakao", Options.TokenEndpoint,
+            TokenExchange.CreateParameters(Options, context), Context.RequestAborted);
 
     /// <inheritdoc />
     protected override async Task<AuthenticationTicket> CreateTicketAsync(

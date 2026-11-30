@@ -25,8 +25,16 @@ Namespaces, `AddKakao` / `AddNaver`, scheme names (`Kakao`, `Naver`), callback p
 | Both authorization requests | `scope=` could be sent empty (NAVER) | Omitted when empty |
 | Unusable profile response | Could sign in without an identifier | Sign-in fails through `OnRemoteFailure` |
 
-If you added your own email mapping for Kakao, remove it or call `ClaimActions.DeleteClaim`/`ClaimActions.Remove`
-first, otherwise the claim can appear twice.
+Kakao now maps `Name` and `Email` itself. If your application already maps either, call
+`options.ClaimActions.Remove(ClaimTypes.Name)` (or `ClaimTypes.Email`) before adding yours. Otherwise the claim
+appears twice and `Identity.Name` takes the package's value.
+
+Kakao now honours `AdditionalAuthorizationParameters`, which 0.0.x ignored. Remove a `scope` entry there (the
+framework rejects the duplicate on every challenge; use `Scope`), and do not set `prompt` both there and on the
+challenge, or it is sent twice.
+
+Token endpoint failures keep the framework's `error`, `error_description` and `error_uri` in `Exception.Data`.
+For a failure without an `error` member, the message now has the status code only, not the response body.
 
 ## Obsolete
 
