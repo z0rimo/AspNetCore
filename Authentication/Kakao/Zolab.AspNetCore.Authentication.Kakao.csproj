@@ -1,25 +1,22 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-	<VersionPrefix>0.0.1</VersionPrefix>
-	<GenerateAppxPackageOnBuild>True</GenerateAppxPackageOnBuild>
-	<PackageId>Zolab.AspNetCore.Authentication.Kakao</PackageId>
-	<Authors>zorimo</Authors>
-	<Description>Extends ASP.NET Core with Kakao-specific OAuth authentication capabilities.</Description>
-	<PackageLicenseExpression>MIT</PackageLicenseExpression>
-	<PackageTags>ASP.NET Core, OAuth, Authentication, Kakao</PackageTags>
-	<RepositoryUrl>https://github.com/z0rimo/AspNetCore</RepositoryUrl>
+    <PackageId>Zolab.AspNetCore.Authentication.Kakao</PackageId>
+    <Description>Kakao Login (OAuth 2.0) authentication handler for ASP.NET Core.</Description>
+    <PackageTags>aspnetcore;oauth;authentication;kakao</PackageTags>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="8.0.8" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\OAuth\Zolab.AspNetCore.Authentication.OAuth.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
   </ItemGroup>
 
 </Project>

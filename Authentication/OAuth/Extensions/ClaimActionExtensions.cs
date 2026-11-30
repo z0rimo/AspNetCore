@@ -4,6 +4,9 @@ using Zolab.AspNetCore.Authentication.OAuth.Actions;
 
 namespace Zolab.AspNetCore.Authentication.OAuth.Extensions;
 
+/// <summary>
+/// Extension methods for mapping claims from provider user information.
+/// </summary>
 public static class ClaimActionExtensions
 {
     /// <summary>
@@ -36,6 +39,6 @@ public static class ClaimActionExtensions
     {
         ArgumentNullException.ThrowIfNull(collection);
 
-        collection.Add(new NestedJsonClaimAction(claimType, valueType, jsonKey, thirdKey, subKey));
+        collection.Add(new NestedJsonClaimAction(claimType, valueType, jsonKey, subKey, thirdKey));
     }
 }

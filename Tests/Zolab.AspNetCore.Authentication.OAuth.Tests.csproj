@@ -1,17 +1,16 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <TargetFramework>net8.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="coverlet.collector">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio">
@@ -22,6 +21,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Authentication\OAuth\Zolab.AspNetCore.Authentication.OAuth.csproj" />
+    <ProjectReference Include="..\Authentication\Kakao\Zolab.AspNetCore.Authentication.Kakao.csproj" />
+    <ProjectReference Include="..\Authentication\Naver\Zolab.AspNetCore.Authentication.Naver.csproj" />
   </ItemGroup>
 
 </Project>

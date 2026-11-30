@@ -29,4 +29,10 @@ public static class KakaoDefaults
     /// The endpoint used to retrieve user information after authentication.
     /// </summary>
     public static readonly string UserInformationEndPoint = "https://kapi.kakao.com/v2/user/me";
+
+    /// <summary>
+    /// The misspelled name published in 0.0.1, kept so that existing code still works.
+    /// </summary>
+    [Obsolete("Use UserInformationEndPoint.")]
+    public static readonly string UserInfomationEndPoint = UserInformationEndPoint;
 }

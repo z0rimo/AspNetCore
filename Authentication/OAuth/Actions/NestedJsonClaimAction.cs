@@ -4,6 +4,9 @@ using System.Text.Json;
 
 namespace Zolab.AspNetCore.Authentication.OAuth.Actions;
 
+/// <summary>
+/// Maps a value nested three levels deep in the user information JSON to a claim.
+/// </summary>
 public class NestedJsonClaimAction : JsonSubKeyClaimAction
 {
     /// <summary>
@@ -30,17 +33,24 @@ public class NestedJsonClaimAction : JsonSubKeyClaimAction
         }
     }
 
-    // Get the given thirdProperty from a property.
+    // Missing keys, nulls and unexpected shapes are not errors: provider responses vary with user consent.
     private static string? GetValue(JsonElement userData, string jsonKey, string subKey, string thirdKey)
     {
-        if (userData.TryGetProperty(jsonKey, out JsonElement jsonElement) &&
-            jsonElement.TryGetProperty(subKey, out JsonElement subElement) &&
-            subElement.TryGetProperty(thirdKey, out JsonElement thirdElement))
+        if (TryGetObjectProperty(userData, jsonKey, out var first) &&
+            TryGetObjectProperty(first, subKey, out var second) &&
+            TryGetObjectProperty(second, thirdKey, out var value) &&
+            value.ValueKind is JsonValueKind.String or JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False)
         {
-            return thirdElement.GetString();
+            return value.ToString();
         }
 
         return null;
+    }
+
+    private static bool TryGetObjectProperty(JsonElement element, string key, out JsonElement value)
+    {
+        value = default;
+        return element.ValueKind == JsonValueKind.Object && element.TryGetProperty(key, out value);
     }
 
     /// <summary>

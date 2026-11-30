@@ -7,8 +7,14 @@ namespace Zolab.AspNetCore.Authentication.Kakao.Authentication;
 /// </summary>
 public class KakaoChallengeProperties : OAuthChallengeProperties
 {
-    // Constants for parameter keys.
+    /// <summary>
+    /// The key of the 'prompt' authorization parameter.
+    /// </summary>
     public const string PromptParameterKey = "prompt";
+
+    /// <summary>
+    /// The key of the 'nonce' authorization parameter.
+    /// </summary>
     public const string NonceParameterKey = "nonce";
 
     /// <summary>
@@ -33,6 +39,7 @@ public class KakaoChallengeProperties : OAuthChallengeProperties
 
     /// <summary>
     /// Gets or sets the 'prompt' parameter value used during the authentication challenge.
+    /// Multiple values are comma separated.
     /// </summary>
     public string? Prompt
     {
@@ -43,6 +50,10 @@ public class KakaoChallengeProperties : OAuthChallengeProperties
     /// <summary>
     /// Gets or sets the 'nonce' parameter value used during the authentication challenge.
     /// </summary>
+    /// <remarks>
+    /// Only meaningful with Kakao's OpenID Connect option. <see cref="KakaoHandler"/> does not read or validate
+    /// ID tokens, so setting this adds no protection by itself.
+    /// </remarks>
     public string? Nonce
     {
         get => GetParameter<string>(NonceParameterKey);
