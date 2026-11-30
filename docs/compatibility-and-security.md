@@ -1,6 +1,7 @@
 # Compatibility and security assessment (0.1.0, proposed)
 
-Assessed 2026-11-30. Nothing here was verified against the live Kakao or NAVER services.
+Assessed 2026-11-30. Nothing here was verified against the live Kakao or NAVER services; see
+[live verification](live-verification.md).
 
 ## Target framework
 
@@ -23,7 +24,9 @@ Kakao, from the [REST API reference](https://developers.kakao.com/docs/latest/en
 - Authorization scopes are comma separated.
 - `client_secret` goes in the form body and is enabled by default for new REST API keys.
 - `is_email_valid` and `is_email_verified` must be checked before using an email address.
-- PKCE: the discovery document lists `S256`; **the REST reference does not describe PKCE.**
+- PKCE: the discovery document lists `S256`, and a
+  [developer forum reply (June 2025)](https://devtalk.kakao.com/t/oauth2-pkce/144590) states that the REST API
+  supports it. The REST reference itself did not describe PKCE when checked on 2026-11-30.
 
 NAVER, from its [API guide repository](https://github.com/naver/naver-openapi-guide/tree/master/ko/login):
 
@@ -41,20 +44,19 @@ NAVER, from its [API guide repository](https://github.com/naver/naver-openapi-gu
 | PKCE | Kakao on by default. NAVER off by default; the verifier is sent correctly if enabled. |
 | Token transport | Token requests are POST form bodies; the access token is a Bearer header, never in a URL. |
 | Token storage | `SaveTokens` stays off by default. |
-| Logging | Response bodies are never copied into logs or failure messages; both providers use their own token exchange for that reason. Tests put fake tokens and the client secret into failing bodies and assert that they, the code and the verifier are absent from trace logs. |
+| Failures and logs | No provider text is copied. A failure holds a fixed message, the status code, and for provider errors a classification from a fixed list (`Exception.Data["error"]`), otherwise `unrecognized_error`. HTTP errors keep only their category. |
 | Malformed responses | Fail sign-in; no identifier means no ticket. |
 | Cancellation | `RequestAborted` reaches token and profile requests (tested). |
 | Account linking | **Consumer responsibility.** Use provider plus identifier. NAVER email is unverified. |
 
 ## Known limits
 
-- Token endpoint `error`, `error_description` and `error_uri` appear in the failure, but a field repeating the
-  client secret, code, verifier, state or a returned token (raw or URL encoded) is replaced with `[redacted]`.
-  A partial or otherwise transformed echo would not be recognised.
-- The error parameters on the authorization callback are handled by ASP.NET Core and shown as received.
+- `error_description` and `error_uri` are not available from failures. They can contain secrets: Kakao documents a
+  token error message that includes the authorization code. On the callback they remain in the request query.
+- An application's own event handlers see the raw request and profile; what they log is its responsibility.
 - ASP.NET Core's request logging records the callback URL, including the short-lived `code` and `state`. That is a
   host logging setting; the handlers do not write either.
 - A Kakao application with the client secret turned off cannot be used: ASP.NET Core requires `ClientSecret`.
 - No refresh, revocation, unlink callback, ID token validation or OpenID Connect flow.
 - Not verified live: a real sign-in with each provider, Kakao accepting PKCE, and NAVER's exact token error format.
-  Do both sign-ins on a non-production application before publishing.
+  Run [live verification](live-verification.md) before publishing.
